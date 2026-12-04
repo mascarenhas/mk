@@ -347,6 +347,7 @@ jobs:
             cygpath -m /clang64
             uname -r
             pacman -Q
+            sha256sum .github/scripts/lua-5.5.1-windows.rc .github/scripts/lua-5.5.1-windows.manifest
           } | tee /tmp/titan-windows-toolchain | sha256sum | cut -d' ' -f1)
           echo "digest=$digest" >> "$(cygpath -u "$GITHUB_OUTPUT")"
 
@@ -388,13 +389,15 @@ jobs:
             host_flags='-O2 -fno-lto'
             lua_cflags='-O2 -fno-lto -Wall -Wextra'
           fi
+          llvm-rc -FO "$(cygpath -m "$sources/lua/src/lua-windows.res")" \
+            "$(cygpath -m /c/mk-ci/.github/scripts/lua-5.5.1-windows.rc)"
           mingw32-make -j1 -C "$(cygpath -m "$sources/lua/src")" mingw \
             PREFIX="$win_prefix" \
             CC="clang.exe -std=c99" \
             CFLAGS="$lua_cflags -DLUA_BUILD_AS_DLL" \
             MYLDFLAGS="${host_flags:+$host_flags }-Xlinker --no-insert-timestamp" \
             MYDLLFLAGS="${host_flags:+$host_flags }-Xlinker --no-insert-timestamp" \
-            LUA_IMPLIB=liblua55.a MINGW_STRIP=
+            LUA_IMPLIB=liblua55.a MYLUAOBJS=lua-windows.res MINGW_STRIP=
           mingw32-make -C "$(cygpath -m "$sources/lua")" install PREFIX="$win_prefix"
 
           # 2. Install standalone LuaRocks and configure the Lua SDK as its tree
@@ -443,6 +446,7 @@ jobs:
           TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: |
           set -euo pipefail
+          export PATH="/clang64/bin:$PATH"
           sdk=$(cygpath -u "$TITAN_PREFIX")
           win_prefix=$(cygpath -m "$TITAN_PREFIX")
           test -x "$sdk/bin/titanc.exe"
@@ -451,6 +455,21 @@ jobs:
           test -f "$sdk/lib/liblua55.a"
           test -f "$sdk/src/lua-5.5.1/lua.h"
           test -f "$sdk/lib/titan/0.6/titan.dll"
+          llvm-readobj --coff-resources "$sdk/bin/lua.exe" | grep -F '(ID 24)' >/dev/null
+          perl -e '
+            my ($manifest_path, $image_path) = @ARGV;
+            local $/;
+            open my $mf, "<:raw", $manifest_path or die "$manifest_path: $!\n";
+            my $manifest = <$mf>;
+            open my $img, "<:raw", $image_path or die "$image_path: $!\n";
+            my $image = <$img>;
+            die "lua.exe manifest must select UTF-8 activeCodePage\n"
+              unless $manifest =~ m{<activeCodePage[^>]*>UTF-8</activeCodePage>};
+            die "lua.exe manifest must declare longPathAware\n"
+              unless $manifest =~ m{<longPathAware[^>]*>true</longPathAware>};
+            die "lua.exe does not embed the expected UTF-8 manifest\n"
+              unless index($image, $manifest) >= 0;
+          ' .github/scripts/lua-5.5.1-windows.manifest "$sdk/bin/lua.exe"
           # Native Windows programs end lines with CRLF.
           test "$(tr -d '\r' < "$sdk/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
           root=$("$sdk/bin/titanc.exe" --print-root | tr -d '\r')
