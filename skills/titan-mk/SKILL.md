@@ -1,11 +1,11 @@
 ---
 name: titan-mk
-description: Build, configure, review, and test HTTP/1.1 services in Titan 0.6 (tested on 0.6.1) using titan-mk 0.1.1 (mk, mk.router, mk.log, and the 10 mk.middleware.* modules). Covers PEG route registration without inline constraints, Context and JSON-only Bind with logical module names, HttpError flow, buffered, streaming, and WebSocket handlers, OS worker thread pools and sessions with Titan closure transfer rules, structured JSON-line logging, App:test vs App:listen_test, and LuaRocks and static consumer linking. Load alongside titan-programmer when writing .titan code that imports mk.
+description: Build, configure, review, and test HTTP/1.1 services in Titan 0.6 using titan-mk 0.1.1 (mk, mk.router, mk.log, and the 10 mk.middleware.* modules). Covers PEG route registration without inline constraints, Context and JSON-only Bind with logical module names, HttpError flow, buffered, streaming, and WebSocket handlers, OS worker thread pools and sessions with Titan closure transfer rules, structured JSON-line logging, App:test vs App:listen_test, and LuaRocks and static consumer linking. Load alongside titan-programmer when writing .titan code that imports mk.
 ---
 
 # Using `titan-mk`
 
-Use this skill when writing, reviewing, or testing Titan 0.6 (tested on 0.6.1) applications that import `mk`, `mk.router`, `mk.log`, or `mk.middleware.*` from `titan-mk 0.1.1`. Load `titan-programmer` first for core Titan syntax, types, and idioms.
+Use this skill when writing, reviewing, or testing Titan 0.6 applications that import `mk`, `mk.router`, `mk.log`, or `mk.middleware.*` from `titan-mk 0.1.1`. Load `titan-programmer` first for core Titan syntax, types, and idioms.
 
 ## Navigate the Installed Manual
 

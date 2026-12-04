@@ -1,6 +1,6 @@
 # titan-mk 0.1.1
 
-`titan-mk` is an HTTP/1.1 web framework written in [**Titan**](https://titan-lang.dev) (targeting Lua 5.5 and Titan 0.6, tested on Titan 0.6.1). It combines compiled `titan.peg` routing, a typed `Context` and JSON body binder, non-suspending JSON-line logging, ten built-in middleware modules, and shared-nothing OS worker threads built on `titan.thread`, `titan.transfer`, `titan.async`, and `titan.http.Exchange`.
+`titan-mk` is an HTTP/1.1 web framework written in [**Titan**](https://titan-lang.dev) (targeting Lua 5.5 and Titan 0.6). It combines compiled `titan.peg` routing, a typed `Context` and JSON body binder, non-suspending JSON-line logging, ten built-in middleware modules, and shared-nothing OS worker threads built on `titan.thread`, `titan.transfer`, `titan.async`, and `titan.http.Exchange`.
 
 The name `mk` pays homage to [Kepler Project's `mk`](https://github.com/keplerproject/mk). Its ergonomics and concepts resemble [Fiber](https://gofiber.io/) and Express, while its PEG-based route parser—which also uses PEGs to parse the routing syntax—refines the router from [Orbit](https://github.com/keplerproject/orbit/blob/master/src/orbit/routes.lua) and [Kepler's `mk`](https://github.com/keplerproject/mk/blob/master/src/mk/routes.lua).
 
@@ -70,7 +70,7 @@ For a step-by-step walkthrough with typed JSON input and an in-memory native tes
 
 ## Installation
 
-`titan-mk` requires Lua **5.5** and Titan **0.6** (tested on Titan **0.6.1**).
+`titan-mk` requires Lua **5.5** and Titan **0.6**.
 
 ### Install via LuaRocks
 
@@ -126,7 +126,7 @@ make coverage COVERAGE_FORMAT=lcov    # also emit coverage.info (lcov)
 make clean
 ```
 
-GitHub Actions CI (`.github/workflows/ci.yml`) runs the full test suite and the LuaRocks install, consumer build, and uninstall smoke test (`.github/scripts/package-smoke.sh`) on **Titan 0.6.1** across **Linux x64** (`ubuntu-24.04`), **macOS arm64** (`macos-15`), and **Windows x64 CLANG64** (`windows-2025-vs2026`). The Linux job also runs `make coverage COVERAGE_FORMAT=lcov` with GCC 14 and `gcovr`. See [How to Test Services and Measure Line Coverage](doc/how-to/testing-and-coverage.md).
+GitHub Actions CI (`.github/workflows/ci.yml`) installs the latest **Titan 0.6** release from LuaRocks and runs the full test suite and the LuaRocks install, consumer build, and uninstall smoke test (`.github/scripts/package-smoke.sh`) across **Linux x64** (`ubuntu-24.04`), **macOS arm64** (`macos-15`), and **Windows x64 CLANG64** (`windows-2025-vs2026`). The Linux job also runs `make coverage COVERAGE_FORMAT=lcov` with GCC 14 and `gcovr`. See [How to Test Services and Measure Line Coverage](doc/how-to/testing-and-coverage.md).
 
 ## Worker Thread Modes
 

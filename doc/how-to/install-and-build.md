@@ -1,6 +1,6 @@
 # How to Install, Build, and Link `titan-mk`
 
-`titan-mk` requires Lua 5.5 and Titan 0.6 (tested on Titan 0.6.1). All 13 public logical modules compile into a single provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows) installed into your Titan SDK module path.
+`titan-mk` requires Lua 5.5 and Titan 0.6. All 13 public logical modules compile into a single provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows) installed into your Titan SDK module path.
 
 ## Install with LuaRocks
 

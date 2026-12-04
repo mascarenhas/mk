@@ -40,7 +40,7 @@ Cassini and Titan are copied from the working tree. To read a commit instead, se
 
 ## Releasing
 
-1. Bump `mk.version` (and `mk.titanVersion` if Titan changed) in `sources.json`, and add the release to `src/content/site/changelog.md`.
+1. Bump `mk.version` (and `mk.titanSeries` if the Titan series changed) in `sources.json`, and add the release to `src/content/site/changelog.md`.
 2. If the install commands changed, update `src/content/site/install.json`.
 3. Open a PR. Same-repo PRs get a Cloudflare preview URL as a comment. Merging to `master` deploys to production.
 
