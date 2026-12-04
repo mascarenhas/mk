@@ -15,12 +15,11 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  # The SDK every job builds: Titan's Lua fork, stock LuaRocks, and the
-  # Titan release source rock, in the validation profile.
+  # The SDK every job builds: Titan's Lua fork, stock LuaRocks, and the latest
+  # Titan rock in TITAN_SERIES from LuaRocks, in the validation profile.
   LUA_RELEASE: v5.5.1-1
   LUAROCKS_VERSION: "3.13.0"
-  TITAN_RELEASE: v0.6.1
-  TITAN_ROCK: titan-0.6.1-1.src.rock
+  TITAN_SERIES: "0.6"
   TITAN_BUILD_PROFILE: validation
 
 jobs:
@@ -51,24 +50,24 @@ jobs:
             libssl-dev pkg-config python3-venv unzip
           echo "TITAN_PREFIX=$RUNNER_TEMP/titan-sdk" >> "$GITHUB_ENV"
 
-      # A release can be re-cut under the same tag: the cache names the exact
-      # source rock digest and the commit the tag currently selects.
-      - name: Identify the Titan release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: &identify-release |
+      # Resolve the latest installable Titan rock in TITAN_SERIES from LuaRocks
+      # before restoring the SDK cache so a new Titan 0.6.x release busts the
+      # cache and the installed version always matches the cache key.
+      - name: Resolve the latest Titan rock
+        id: titan
+        run: &resolve-titan-rock |
           set -euo pipefail
-          # Strip CR: on Windows this runs in Git Bash around the native gh.exe.
-          commit=$(gh api "repos/mascarenhas/titan/commits/$TITAN_RELEASE" --jq '.sha' | tr -d '\r')
-          [[ $commit =~ ^[0-9a-f]{40}$ ]]
-          digest=$(gh api "repos/mascarenhas/titan/releases/tags/$TITAN_RELEASE" --jq "
-            [.assets[] | select(.name == \"$TITAN_ROCK\")] | select(length == 1) | first |
-            .digest | select(type == \"string\" and test(\"^sha256:[0-9a-f]{64}$\")) |
-            sub(\"^sha256:\"; \"\")" | tr -d '\r')
-          [[ $digest =~ ^[0-9a-f]{64}$ ]]
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
-          echo "rock-sha256=$digest" >> "$GITHUB_OUTPUT"
+          version=$(curl -fsSL --compressed --retry 3 https://luarocks.org/manifest-5.5 \
+            | TITAN_SERIES="$TITAN_SERIES" perl .github/scripts/resolve-titan-rock.pl \
+            | tr -d '\r')
+          [[ $version =~ ^[0-9]+(\.[0-9]+)+-[0-9]+$ ]]
+          [[ $version == "$TITAN_SERIES".* || $version == "$TITAN_SERIES"-* ]]
+          echo "Resolved LuaRocks package: titan $version"
+          output_file=$GITHUB_OUTPUT
+          if command -v cygpath >/dev/null 2>&1; then
+            output_file=$(cygpath -u "$output_file")
+          fi
+          echo "version=$version" >> "$output_file"
 
       - name: Identify the native toolchain
         id: toolchain
@@ -82,19 +81,19 @@ jobs:
           } | tee "$RUNNER_TEMP/titan-toolchain"
           echo "digest=$(sha256sum "$RUNNER_TEMP/titan-toolchain" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # No fallback keys: another source rock or toolchain is never a valid
-      # hit. Bump layout-v1 when the install recipe or cached layout changes.
+      # No fallback keys: another Titan version or toolchain is never a valid
+      # hit. Bump layout-v2 when the install recipe or cached layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TITAN_PREFIX }}
-          key: titan-sdk-layout-v1-ubuntu-24.04-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-ubuntu-24.04-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.titan.outputs.version }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
-      - name: Build Lua, LuaRocks, and the Titan release rock
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: |
           set -euo pipefail
           sources="$RUNNER_TEMP/titan-sources"
@@ -114,12 +113,12 @@ jobs:
               --with-lua="$TITAN_PREFIX" --force-config &&
             make LUA_DIR="$TITAN_PREFIX" &&
             make install LUA_DIR="$TITAN_PREFIX")
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | sha256sum --check --strict
-          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" install "$TITAN_ROCK"
+          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" \
+            --tree="$TITAN_PREFIX" install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: &validate-unix-sdk |
           set -euo pipefail
           test -x "$TITAN_PREFIX/bin/titanc"
@@ -127,6 +126,9 @@ jobs:
           test -s "$TITAN_PREFIX/lib/titan/0.6/libtitan.a"
           test "$(cat "$TITAN_PREFIX/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
           test "$("$TITAN_PREFIX/bin/titanc" --print-root)" = "$TITAN_PREFIX"
+          installed=$("$TITAN_PREFIX/bin/luarocks" --tree="$TITAN_PREFIX" list --porcelain titan \
+            | awk '$1 == "titan" && $3 == "installed" { print $2 }')
+          test "$installed" = "$TITAN_ROCK_VERSION"
           echo "$TITAN_PREFIX/bin" >> "$GITHUB_PATH"
 
       # Save before mk is installed into the prefix by the packaging check.
@@ -209,11 +211,9 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Identify the Titan release
-        id: release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-release
+      - name: Resolve the latest Titan rock
+        id: titan
+        run: *resolve-titan-rock
 
       - name: Identify the native toolchain
         id: toolchain
@@ -230,19 +230,19 @@ jobs:
           } | tee "$RUNNER_TEMP/titan-toolchain"
           echo "digest=$(shasum -a 256 "$RUNNER_TEMP/titan-toolchain" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
 
-      # No fallback keys. Bump layout-v1 when the install recipe or cached
+      # No fallback keys. Bump layout-v2 when the install recipe or cached
       # layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: ${{ env.TITAN_PREFIX }}
-          key: titan-sdk-layout-v1-macos-15-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-macos-15-${{ runner.arch }}-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.titan.outputs.version }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
-      - name: Build Lua, LuaRocks, and the Titan release rock
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: |
           set -euo pipefail
           readline=$(brew --prefix readline)
@@ -264,12 +264,12 @@ jobs:
               --with-lua="$TITAN_PREFIX" --force-config &&
             make LUA_DIR="$TITAN_PREFIX" &&
             make install LUA_DIR="$TITAN_PREFIX")
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | shasum -a 256 --check --strict
-          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" install "$TITAN_ROCK"
+          PATH="$TITAN_PREFIX/bin:$PATH" "$TITAN_PREFIX/bin/luarocks" \
+            --tree="$TITAN_PREFIX" install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: *validate-unix-sdk
 
       - name: Save the Titan SDK
@@ -334,13 +334,9 @@ jobs:
           cp -a . /c/mk-ci
           df -h /c
 
-      - name: Identify the Titan release
-        id: release
-        shell: bash
-        working-directory: ${{ github.workspace }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: *identify-release
+      - name: Resolve the latest Titan rock
+        id: titan
+        run: *resolve-titan-rock
 
       - name: Identify the CLANG64 toolchain
         id: toolchain
@@ -354,49 +350,114 @@ jobs:
           } | tee /tmp/titan-windows-toolchain | sha256sum | cut -d' ' -f1)
           echo "digest=$digest" >> "$(cygpath -u "$GITHUB_OUTPUT")"
 
-      # No fallback keys. Bump layout-v1 when the install recipe or cached
+      # No fallback keys. Bump layout-v2 when the install recipe or cached
       # layout changes.
       - name: Restore the Titan SDK
         id: sdk-cache
         uses: actions/cache/restore@v4
         with:
           path: C:/titan-sdk
-          key: titan-sdk-layout-v1-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-${{ env.TITAN_RELEASE }}-${{ steps.release.outputs.commit }}-rock-${{ steps.release.outputs.rock-sha256 }}-toolchain-${{ steps.toolchain.outputs.digest }}
+          key: titan-sdk-layout-v2-windows-2025-vs2026-${{ runner.arch }}-CLANG64-${{ env.TITAN_BUILD_PROFILE }}-openssl-${{ env.OPENSSL_MODE }}-lua-${{ env.LUA_RELEASE }}-luarocks-${{ env.LUAROCKS_VERSION }}-titan-${{ steps.titan.outputs.version }}-toolchain-${{ steps.toolchain.outputs.digest }}
 
-      # The source rock carries the Titan tree, Makefile.win, and the Lua
-      # sources; Makefile.win builds lua55.dll, LuaRocks, and the compiler
-      # into one SDK prefix.
-      - name: Build Lua, LuaRocks, and Titan from the release rock
+      # Bootstrap Titan's Lua 5.5.1 DLL/SDK and standalone LuaRocks 3.13.0
+      # matching Titan's Makefile.win and scripts/install_windows_luarocks.sh,
+      # then install the resolved Titan rock from LuaRocks.
+      - name: Build Lua, LuaRocks, and Titan
         if: steps.sdk-cache.outputs.cache-hit != 'true'
         working-directory: C:/
         env:
-          ROCK_SHA256: ${{ steps.release.outputs.rock-sha256 }}
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: |
           set -euo pipefail
           unset LD
-          export PATH="/clang64/bin:$PATH"
-          mkdir -p /c/titan-src
-          cd /c/titan-src
-          curl -fL --retry 3 -o "$TITAN_ROCK" \
-            "https://github.com/mascarenhas/titan/releases/download/$TITAN_RELEASE/$TITAN_ROCK"
-          echo "$ROCK_SHA256  $TITAN_ROCK" | sha256sum --check --strict
-          unzip -q "$TITAN_ROCK"
-          cd titan
-          mingw32-make -f Makefile.win lua luarocks compiler \
-            PREFIX="$TITAN_PREFIX" OPENSSL_MODE="$OPENSSL_MODE" \
-            TITAN_BUILD_PROFILE="$TITAN_BUILD_PROFILE"
+          sdk=$(cygpath -u "$TITAN_PREFIX")
+          win_prefix=$(cygpath -m "$TITAN_PREFIX")
+          export PATH="$sdk/bin:/clang64/bin:$PATH"
+          sources=/c/titan-src
+          tmp_dir=/c/titan-tmp
+          mkdir -p "$sources/lua" "$sources/luarocks" "$tmp_dir" "$sdk/etc/luarocks"
+          cd "$sources"
+
+          # 1. Build and install Titan's Lua 5.5.1 DLL and SDK (matching Makefile.win).
+          curl -fL --retry 3 -o lua.tar.gz \
+            "https://github.com/mascarenhas/lua-5.5.1/archive/refs/tags/$LUA_RELEASE.tar.gz"
+          tar -xzf lua.tar.gz --strip-components=1 -C lua
+          host_flags=
+          lua_cflags='-O2 -Wall -Wextra'
+          if [[ $TITAN_BUILD_PROFILE == validation ]]; then
+            host_flags='-O2 -fno-lto'
+            lua_cflags='-O2 -fno-lto -Wall -Wextra'
+          fi
+          mingw32-make -j1 -C "$(cygpath -m "$sources/lua/src")" mingw \
+            PREFIX="$win_prefix" \
+            CC="clang.exe -std=c99" \
+            CFLAGS="$lua_cflags -DLUA_BUILD_AS_DLL" \
+            MYLDFLAGS="${host_flags:+$host_flags }-Xlinker --no-insert-timestamp" \
+            MYDLLFLAGS="${host_flags:+$host_flags }-Xlinker --no-insert-timestamp" \
+            LUA_IMPLIB=liblua55.a MINGW_STRIP=
+          mingw32-make -C "$(cygpath -m "$sources/lua")" install PREFIX="$win_prefix"
+
+          # 2. Install standalone LuaRocks and configure the Lua SDK as its tree
+          #    (matching Titan's scripts/install_windows_luarocks.sh).
+          curl -fL --retry 3 -o "luarocks-$LUAROCKS_VERSION-windows-64.zip" \
+            "https://luarocks.github.io/luarocks/releases/luarocks-$LUAROCKS_VERSION-windows-64.zip"
+          unzip -o -q "luarocks-$LUAROCKS_VERSION-windows-64.zip" -d "$sources/luarocks"
+          TITAN_LUA_PREFIX="$win_prefix" \
+            CC="clang.exe" AR="llvm-ar" RANLIB="llvm-ranlib" ROCK_MAKE="mingw32-make" \
+            COMPILER_DEPS_CFLAGS="${host_flags:-"-O2"}" \
+            COMPILER_DEPS_LDFLAGS="$host_flags" \
+            MSYS2_ARG_CONV_EXCL='*' \
+            "$sdk/bin/lua.exe" -E - <<'LUA'
+          local prefix = assert(os.getenv('TITAN_LUA_PREFIX'))
+          local file = assert(io.open(prefix .. '/etc/luarocks/config-5.5.lua', 'w'))
+          local function setting(name, value)
+            assert(file:write(name, ' = ', string.format('%q', value), ',\n'))
+          end
+          assert(file:write('lua_version = "5.5"\nfs_use_modules = true\ncmake_generator = "Ninja"\nrocks_trees = { ', string.format('%q', prefix), ' }\n'))
+          assert(file:write('variables = {\n'))
+          for name, value in pairs {
+            LUA = prefix .. '/bin/lua.exe', LUA_DIR = prefix,
+            LUA_BINDIR = prefix .. '/bin', LUA_INCDIR = prefix .. '/include',
+            LUA_LIBDIR = prefix .. '/lib', LUALIB = 'liblua55.a',
+            CC = os.getenv('CC') or 'clang.exe', LD = os.getenv('CC') or 'clang.exe',
+            AR = os.getenv('AR') or 'llvm-ar', RANLIB = os.getenv('RANLIB') or 'llvm-ranlib',
+            MAKE = os.getenv('ROCK_MAKE') or 'mingw32-make',
+            CFLAGS = os.getenv('COMPILER_DEPS_CFLAGS') or '-O2',
+            LDFLAGS = os.getenv('COMPILER_DEPS_LDFLAGS') or '',
+            LIBFLAG = '-shared',
+          } do setting('  ' .. name, value) end
+          assert(file:write('}\n'))
+          assert(file:close())
+          LUA
+          cp "$sources/luarocks/luarocks-$LUAROCKS_VERSION-windows-64/luarocks-admin.exe" "$sdk/bin/luarocks-admin.exe"
+          cp "$sources/luarocks/luarocks-$LUAROCKS_VERSION-windows-64/luarocks.exe" "$sdk/bin/luarocks.exe"
+
+          # 3. Install the resolved Titan rock into the SDK prefix.
+          win_tmp=$(cygpath -w "$tmp_dir")
+          TEMP="$win_tmp" TMP="$win_tmp" CC="clang.exe" \
+            "$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" \
+            install titan "$TITAN_ROCK_VERSION"
 
       - name: Validate the Titan SDK
+        env:
+          TITAN_ROCK_VERSION: ${{ steps.titan.outputs.version }}
         run: |
           set -euo pipefail
           sdk=$(cygpath -u "$TITAN_PREFIX")
+          win_prefix=$(cygpath -m "$TITAN_PREFIX")
           test -x "$sdk/bin/titanc.exe"
+          test -x "$sdk/bin/lua.exe"
           test -f "$sdk/bin/lua55.dll"
+          test -f "$sdk/lib/liblua55.a"
+          test -f "$sdk/src/lua-5.5.1/lua.h"
           test -f "$sdk/lib/titan/0.6/titan.dll"
           # Native Windows programs end lines with CRLF.
           test "$(tr -d '\r' < "$sdk/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
           root=$("$sdk/bin/titanc.exe" --print-root | tr -d '\r')
-          test "$(cygpath -m "$root")" = "$(cygpath -m "$TITAN_PREFIX")"
+          test "$(cygpath -m "$root")" = "$win_prefix"
+          installed=$("$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" list --porcelain titan \
+            | tr -d '\r' | awk '$1 == "titan" && $3 == "installed" { print $2 }')
+          test "$installed" = "$TITAN_ROCK_VERSION"
 
       - name: Save the Titan SDK
         if: steps.sdk-cache.outputs.cache-hit != 'true'

@@ -26,8 +26,8 @@ export const SITE = {
     "An HTTP/1.1 web framework written in Titan with compiled PEG routing, typed JSON body binding, structured logging, ten built-in middleware modules, and shared-nothing OS worker threads.",
   logoSrc: "/assets/titan-logo.svg",
   version: VERSION,
-  // The rockspec requires `titan ~> 0.6`; sources.json `mk.titanVersion` is the release it is tested on.
-  titanSeries: SOURCES.mk.titanVersion.split(".").slice(0, 2).join("."),
+  // Matches the rockspec constraint (`titan ~> 0.6`).
+  titanSeries: SOURCES.mk.titanSeries,
   versionBadge: `v${VERSION}`,
   siteUrl: "https://mk.titan-lang.dev/",
   siteLabel: "mk.titan-lang.dev",

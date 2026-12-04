@@ -3,7 +3,7 @@
     "repo": "mascarenhas/mk",
     "ref": "master",
     "version": "0.1.1",
-    "titanVersion": "0.6.1",
+    "titanSeries": "0.6",
     "paths": [
       "doc",
       "skills/titan-mk/SKILL.md"
@@ -27,9 +27,8 @@
   },
   "titan": {
     "repo": "mascarenhas/titan",
-    "ref": "v0.6.1",
-    "sha": "704d481451661d87b1ddcd72638cac8db37718f5",
-    "version": "0.6.1",
+    "ref": "v0.6.3",
+    "sha": "f21f42660afda979dd6586d516fad29fd21d451f",
     "paths": [
       "doc/images/titan-logo.svg"
     ]

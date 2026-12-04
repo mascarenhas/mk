@@ -19,7 +19,7 @@
         "commands": "titan-uninstall titan-mk"
       }
     ],
-    "note": "Requires Lua 5.5 and Titan 0.6 (tested on 0.6.1). Installs mk.so and mk.a (mk.dll on Windows) into Titan's module path; luarocks show --rock-dir titan-mk locates the bundled manual and coding-agent skill.",
+    "note": "Requires Lua 5.5 and Titan 0.6. Installs mk.so and mk.a (mk.dll on Windows) into Titan's module path; luarocks show --rock-dir titan-mk locates the bundled manual and coding-agent skill.",
     "docsLabel": "Full installation & linking guide",
     "docsHref": "/docs/how-to/install-and-build/"
   },

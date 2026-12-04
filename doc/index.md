@@ -1,6 +1,6 @@
 # `titan-mk` Manual
 
-`titan-mk 0.1.1` is an HTTP/1.1 web framework written in Titan (targeting Lua 5.5 and Titan 0.6, tested on Titan 0.6.1). All 13 public logical modules compile into one `mk` provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows).
+`titan-mk 0.1.1` is an HTTP/1.1 web framework written in Titan (targeting Lua 5.5 and Titan 0.6). All 13 public logical modules compile into one `mk` provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows).
 
 Start with **Part I** to build a working service step by step, use **Part II** when solving a specific operational task, consult **Part III** for exact module signatures and error codes, and read **Part IV** for architectural rationale. If you use a coding agent with `titan-mk`, load the operational skill bundled alongside this manual at [skills/titan-mk/SKILL.md](../skills/titan-mk/SKILL.md).
 

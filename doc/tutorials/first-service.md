@@ -2,7 +2,7 @@
 
 In this tutorial, we'll build a small bookmark HTTP service in Titan with `titan-mk`, add typed JSON input validation, attach request-ID and structured logging middleware, and test our routes in memory.
 
-This tutorial assumes Lua 5.5, Titan 0.6 (tested on 0.6.1), and `titan-mk` are already installed; if you still need to set them up, follow [How to Install, Build, and Link `titan-mk`](../how-to/install-and-build.md) first.
+This tutorial assumes Lua 5.5, Titan 0.6, and `titan-mk` are already installed; if you still need to set them up, follow [How to Install, Build, and Link `titan-mk`](../how-to/install-and-build.md) first.
 
 ## Step 1: Start a Minimal Bookmark Server
 
