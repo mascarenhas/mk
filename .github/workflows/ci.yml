@@ -342,6 +342,7 @@ jobs:
 
       - name: Export Node 26 directory for MSYS2 CLANG64
         shell: pwsh
+        working-directory: ${{ github.workspace }}
         run: |
           $nodeDir = Split-Path -Parent (Get-Command node).Source
           "TITAN_NODE_WIN_DIR=$nodeDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
