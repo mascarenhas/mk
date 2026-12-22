@@ -68,7 +68,7 @@ function main(_args: {string}): integer
 end
 ```
 
-Compile the service and start it. Because `titanc` places generated C files for `bookmarks.main` inside `build/bookmarks/`, we name the executable `build/bookmarks-server` so its path doesn't collide with that directory:
+Compile the service and start it. Because `titanc` places compiled objects for `bookmarks.main` inside `build/bookmarks/`, we name the executable `build/bookmarks-server` so its path doesn't collide with that directory:
 
 ```sh
 titanc --incremental --tree src -o build \

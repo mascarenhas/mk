@@ -7,6 +7,14 @@ description: "Release history for titan-mk, the HTTP/1.1 web framework written i
 
 Release history for `titan-mk`.
 
+## v0.2.0
+
+Titan 0.7.0 (ABI 3) release. Requires **Titan 0.7** (`titan ~> 0.7`). Users on Titan 0.6 should stay on `titan-mk` `0.1.1` (`luarocks install titan-mk 0.1.1`).
+
+- **Titan 0.7.0 (ABI 3) support:** Updated packaging (`titan ~> 0.7`), `TITAN_PATH_0_7`, SDK layout checks, CI, documentation, and site config for Titan 0.7.0.
+- **Built-in relaxed-atomic coverage:** Switched `make coverage` to Titan 0.7's built-in LLVM line counters (`--coverage-format`, `--coverage-module`, `--coverage-root`, `--coverage-output`), dropping `gcov`/`gcovr`, `gcc-14`, and Python.
+- **Automatic OpenSSL replay:** Removed retired `TITAN_EXTRA_CPPFLAGS`/`TITAN_EXTRA_LDFLAGS` flags from `--static` consumer builds; Titan 0.7 replays recorded OpenSSL link flags automatically.
+
 ## v0.1.1
 
 Documentation, site, and Titan 0.6.1 alignment release.
