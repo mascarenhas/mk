@@ -48,7 +48,7 @@ jobs:
           sudo apt-get update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
             build-essential ca-certificates cmake curl git gnupg libreadline-dev \
-            libssl-dev lsb-release ninja-build pkg-config unzip zip
+            libssl-dev lsb-release ninja-build pkg-config unzip zip zlib1g-dev
           curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
             | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
           echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
@@ -353,7 +353,7 @@ jobs:
           location: C:/mk-msys2
           cache: true
           install: >-
-            git make perl curl tar unzip
+            git make perl curl tar unzip diffutils
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-lld
             mingw-w64-clang-x86_64-llvm
