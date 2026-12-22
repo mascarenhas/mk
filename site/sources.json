@@ -2,8 +2,8 @@
   "mk": {
     "repo": "mascarenhas/mk",
     "ref": "master",
-    "version": "0.1.1",
-    "titanSeries": "0.6",
+    "version": "0.2.0",
+    "titanSeries": "0.7",
     "paths": [
       "doc",
       "skills/titan-mk/SKILL.md"

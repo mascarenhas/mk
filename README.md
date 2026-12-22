@@ -1,6 +1,6 @@
-# titan-mk 0.1.1
+# titan-mk 0.2.0
 
-`titan-mk` is an HTTP/1.1 web framework written in [**Titan**](https://titan-lang.dev) (targeting Lua 5.5 and Titan 0.6). It combines compiled `titan.peg` routing, a typed `Context` and JSON body binder, non-suspending JSON-line logging, ten built-in middleware modules, and shared-nothing OS worker threads built on `titan.thread`, `titan.transfer`, `titan.async`, and `titan.http.Exchange`.
+`titan-mk` is an HTTP/1.1 web framework written in [**Titan**](https://titan-lang.dev) (targeting Lua 5.5 and Titan 0.7). It combines compiled `titan.peg` routing, a typed `Context` and JSON body binder, non-suspending JSON-line logging, ten built-in middleware modules, and shared-nothing OS worker threads built on `titan.thread`, `titan.transfer`, `titan.async`, and `titan.http.Exchange`.
 
 The name `mk` pays homage to [Kepler Project's `mk`](https://github.com/keplerproject/mk). Its ergonomics and concepts resemble [Fiber](https://gofiber.io/) and Express, while its PEG-based route parser—which also uses PEGs to parse the routing syntax—refines the router from [Orbit](https://github.com/keplerproject/orbit/blob/master/src/orbit/routes.lua) and [Kepler's `mk`](https://github.com/keplerproject/mk/blob/master/src/mk/routes.lua).
 
@@ -70,7 +70,7 @@ For a step-by-step walkthrough with typed JSON input and an in-memory native tes
 
 ## Installation
 
-`titan-mk` requires Lua **5.5** and Titan **0.6**.
+`titan-mk` requires Lua **5.5** and Titan **0.7**.
 
 ### Install via LuaRocks
 
@@ -78,12 +78,12 @@ For a step-by-step walkthrough with typed JSON input and an in-memory native tes
 luarocks install titan-mk
 ```
 
-The source rock compiles all 13 `mk` modules into `mk.so` and `mk.a` (`mk.dll` on Windows) and registers them under `<sdk>/lib/titan/0.6` so `titanc` discovers them with no extra `--tree` flags. Documentation and the coding-agent skill land inside the rock directory (`luarocks show --rock-dir titan-mk`).
+The source rock compiles all 13 `mk` modules into `mk.so` and `mk.a` (`mk.dll` on Windows) and registers them under `<sdk>/lib/titan/0.7` so `titanc` discovers them with no extra `--tree` flags. Documentation and the coding-agent skill land inside the rock directory (`luarocks show --rock-dir titan-mk`).
 
 To install from a local checkout instead:
 
 ```sh
-luarocks make titan-mk-0.1.1-1.rockspec
+luarocks make titan-mk-0.2.0-1.rockspec
 ```
 
 To remove the package and all published provider files:
@@ -102,15 +102,13 @@ On Windows, run `titan-uninstall.bat titan-mk`.
   titanc --incremental --tree src -o build --exe build/my-app app.main
   ```
 
-- **Static build (`--static` on Linux and macOS):** Because `mk` imports `titan.http` and `titan.websocket` (which depend on `titan.ssl`), linking against a **system-OpenSSL** Titan SDK requires OpenSSL's flags at final link:
+- **Static build (`--static` on Linux and macOS):** Pass `--static` directly; Titan replays any required OpenSSL link flags recorded for `titan.ssl` automatically at final link:
 
   ```sh
-  TITAN_EXTRA_CPPFLAGS="$(pkg-config --cflags openssl)" \
-  TITAN_EXTRA_LDFLAGS="$(pkg-config --libs openssl)" \
-    titanc --static --tree src -o build --exe build/my-app app.main
+  titanc --static --tree src -o build --exe build/my-app app.main
   ```
 
-  A **bundled-OpenSSL** Titan SDK archives OpenSSL into `titan.a` automatically and needs no extra OpenSSL flags. See [How to Install, Build, and Link `titan-mk`](doc/how-to/install-and-build.md) for full details.
+  See [How to Install, Build, and Link `titan-mk`](doc/how-to/install-and-build.md) for full details.
 
 ### Building and testing from a checkout
 
@@ -126,7 +124,7 @@ make coverage COVERAGE_FORMAT=lcov    # also emit coverage.info (lcov)
 make clean
 ```
 
-GitHub Actions CI (`.github/workflows/ci.yml`) installs the latest **Titan 0.6** release from LuaRocks and runs the full test suite and the LuaRocks install, consumer build, and uninstall smoke test (`.github/scripts/package-smoke.sh`) across **Linux x64** (`ubuntu-24.04`), **macOS arm64** (`macos-15`), and **Windows x64 CLANG64** (`windows-2025-vs2026`). The Linux job also runs `make coverage COVERAGE_FORMAT=lcov` with GCC 14 and `gcovr`. See [How to Test Services and Measure Line Coverage](doc/how-to/testing-and-coverage.md).
+GitHub Actions CI (`.github/workflows/ci.yml`) installs the latest **Titan 0.7** release from LuaRocks and runs the full test suite and the LuaRocks install, consumer build, and uninstall smoke test (`.github/scripts/package-smoke.sh`) across **Linux x64** (`ubuntu-24.04`), **macOS arm64** (`macos-15`), and **Windows x64 CLANG64** (`windows-2025-vs2026`). The Linux job also runs `make coverage COVERAGE_FORMAT=lcov` using Titan's built-in LLVM line counters. See [How to Test Services and Measure Line Coverage](doc/how-to/testing-and-coverage.md).
 
 ## Worker Thread Modes
 

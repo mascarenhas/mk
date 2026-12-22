@@ -19,7 +19,8 @@ env:
   # Titan rock in TITAN_SERIES from LuaRocks, in the validation profile.
   LUA_RELEASE: v5.5.1-1
   LUAROCKS_VERSION: "3.13.0"
-  TITAN_SERIES: "0.6"
+  TITAN_SERIES: "0.7"
+  TITAN_NODE_VERSION: "26.15.0"
   TITAN_BUILD_PROFILE: validation
 
 jobs:
@@ -42,16 +43,35 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install build, test, and coverage prerequisites
+      - name: Install build and test prerequisites
         run: |
           sudo apt-get update
           sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
-            build-essential ca-certificates cmake curl gcc-14 git libreadline-dev \
-            libssl-dev pkg-config python3-venv unzip
+            build-essential ca-certificates cmake curl git gnupg libreadline-dev \
+            libssl-dev lsb-release ninja-build pkg-config unzip zip
+          curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
+            | sudo gpg --dearmor -o /usr/share/keyrings/llvm-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/llvm-archive-keyring.gpg] https://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
+            | sudo tee /etc/apt/sources.list.d/llvm-23.list >/dev/null
+          sudo apt-get update
+          sudo env DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+            clang-23 lld-23 llvm-23 llvm-23-dev libclang-23-dev libclang-cpp23-dev libclang-rt-23-dev
+          for tool in clang clang++ ld.lld llvm-ar llvm-ranlib llvm-nm llvm-objcopy llvm-objdump llvm-readelf llvm-dwarfdump llvm-dlltool llvm-config; do
+            sudo ln -sf "/usr/bin/${tool}-23" "/usr/local/bin/${tool}"
+          done
           echo "TITAN_PREFIX=$RUNNER_TEMP/titan-sdk" >> "$GITHUB_ENV"
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Verify Node 26 JSPI support
+        run: |
+          node --version
+          node -e "if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') process.exit(1)"
+
       # Resolve the latest installable Titan rock in TITAN_SERIES from LuaRocks
-      # before restoring the SDK cache so a new Titan 0.6.x release busts the
+      # before restoring the SDK cache so a new Titan 0.7.x release busts the
       # cache and the installed version always matches the cache key.
       - name: Resolve the latest Titan rock
         id: titan
@@ -122,9 +142,9 @@ jobs:
         run: &validate-unix-sdk |
           set -euo pipefail
           test -x "$TITAN_PREFIX/bin/titanc"
-          test -s "$TITAN_PREFIX/lib/titan/0.6/titan.a"
-          test -s "$TITAN_PREFIX/lib/titan/0.6/libtitan.a"
-          test "$(cat "$TITAN_PREFIX/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
+          test -s "$TITAN_PREFIX/lib/titan/0.7/titan.a"
+          test -s "$TITAN_PREFIX/lib/titan/0.7/lib/titan-runtime.a"
+          test "$(cat "$TITAN_PREFIX/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           test "$("$TITAN_PREFIX/bin/titanc" --print-root)" = "$TITAN_PREFIX"
           installed=$("$TITAN_PREFIX/bin/luarocks" --tree="$TITAN_PREFIX" list --porcelain titan \
             | awk '$1 == "titan" && $3 == "installed" { print $2 }')
@@ -142,22 +162,9 @@ jobs:
       - name: Run the mk test suite
         run: make test
 
-      - name: Prepare the LCOV reporter
-        run: |
-          python3 -m venv "$RUNNER_TEMP/mk-coverage-tools"
-          "$RUNNER_TEMP/mk-coverage-tools/bin/pip" install gcovr==8.4
-          gcc-14 --version
-          gcov-14 --version
-
-      # Titan's gcc-gcov backend needs GCC 14+ with the matching gcov; titanc
-      # reads CC, GCOV, and GCOVR from the environment. The covered build lives
-      # in build/coverage; its LCOV report is
-      # build/coverage/.coverage/report/coverage.info.
+      # Titan 0.7 uses built-in relaxed-atomic LLVM line counters and emits
+      # LCOV directly without GCC, gcovr, or Python.
       - name: Measure line coverage
-        env:
-          CC: gcc-14
-          GCOV: gcov-14
-          GCOVR: ${{ runner.temp }}/mk-coverage-tools/bin/gcovr
         run: |
           make coverage COVERAGE_FORMAT=lcov
           test -s build/coverage/.coverage/report/coverage.info
@@ -198,14 +205,33 @@ jobs:
     steps:
       - name: Install build prerequisites
         run: |
-          brew install cmake make openssl@3 pkgconf readline
+          brew install llvm cmake make openssl@3 pkgconf readline
+          llvm_prefix="$(brew --prefix llvm)"
+          echo "$llvm_prefix/bin" >> "$GITHUB_PATH"
           echo "$(brew --prefix make)/libexec/gnubin" >> "$GITHUB_PATH"
           {
+            echo "LLVM_PREFIX=$llvm_prefix"
+            echo "CC=$llvm_prefix/bin/clang"
+            echo "AR=$llvm_prefix/bin/llvm-ar"
+            echo "RANLIB=$llvm_prefix/bin/llvm-ranlib"
+            echo "TITAN_CLANG=$llvm_prefix/bin/clang"
+            echo "TITAN_AR=$llvm_prefix/bin/llvm-ar"
+            echo "OPENSSL_PREFIX=$(brew --prefix openssl@3)"
             # Homebrew's openssl@3 is keg-only; system-OpenSSL mode finds it here.
             echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig"
+            echo "SDKROOT=$(xcrun --show-sdk-path)"
             echo "TMPDIR=$(mktemp -d /private/tmp/mk-ci.XXXXXX)"
             echo "TITAN_PREFIX=$RUNNER_TEMP/titan-sdk"
           } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Verify Node 26 JSPI support
+        run: |
+          node --version
+          node -e "if (typeof WebAssembly.Suspending !== 'function' || typeof WebAssembly.promising !== 'function') process.exit(1)"
 
       - uses: actions/checkout@v6
         with:
@@ -310,6 +336,16 @@ jobs:
         with:
           persist-credentials: false
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.TITAN_NODE_VERSION }}
+
+      - name: Export Node 26 directory for MSYS2 CLANG64
+        shell: pwsh
+        run: |
+          $nodeDir = Split-Path -Parent (Get-Command node).Source
+          "TITAN_NODE_WIN_DIR=$nodeDir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Install MSYS2 CLANG64 build tools
         uses: msys2/setup-msys2@v2
         with:
@@ -319,11 +355,13 @@ jobs:
           install: >-
             git make perl curl tar unzip
             mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-lld
             mingw-w64-clang-x86_64-llvm
             mingw-w64-clang-x86_64-make
             mingw-w64-clang-x86_64-cmake
             mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-openssl
+            mingw-w64-clang-x86_64-pkgconf
 
       # Filesystem tests need a fixed NTFS volume; D: may be ReFS.
       - name: Stage the checkout on local NTFS
@@ -438,6 +476,7 @@ jobs:
           # 3. Install the resolved Titan rock into the SDK prefix.
           win_tmp=$(cygpath -w "$tmp_dir")
           TEMP="$win_tmp" TMP="$win_tmp" CC="clang.exe" \
+            PATH="$sdk/bin:/clang64/bin:$(cygpath -u "$TITAN_NODE_WIN_DIR"):$PATH" \
             "$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" \
             install titan "$TITAN_ROCK_VERSION"
 
@@ -453,8 +492,9 @@ jobs:
           test -x "$sdk/bin/lua.exe"
           test -f "$sdk/bin/lua55.dll"
           test -f "$sdk/lib/liblua55.a"
-          test -f "$sdk/src/lua-5.5.1/lua.h"
-          test -f "$sdk/lib/titan/0.6/titan.dll"
+          test -f "$sdk/lib/titan/0.7/include/lua/lua.h"
+          test -f "$sdk/lib/titan/0.7/titan.dll"
+          test -f "$sdk/lib/titan/0.7/lib/titan-runtime.a"
           llvm-readobj --coff-resources "$sdk/bin/lua.exe" | grep -F '(ID 24)' >/dev/null
           perl -e '
             my ($manifest_path, $image_path) = @ARGV;
@@ -471,7 +511,7 @@ jobs:
               unless index($image, $manifest) >= 0;
           ' .github/scripts/lua-5.5.1-windows.manifest "$sdk/bin/lua.exe"
           # Native Windows programs end lines with CRLF.
-          test "$(tr -d '\r' < "$sdk/etc/titan/build-profile")" = "$TITAN_BUILD_PROFILE"
+          test "$(tr -d '\r' < "$sdk/lib/titan/0.7/build-profile")" = "$TITAN_BUILD_PROFILE"
           root=$("$sdk/bin/titanc.exe" --print-root | tr -d '\r')
           test "$(cygpath -m "$root")" = "$win_prefix"
           installed=$("$sdk/bin/luarocks.exe" --lua-version=5.5 --tree="$win_prefix" list --porcelain titan \
@@ -489,7 +529,7 @@ jobs:
         run: |
           set -euo pipefail
           unset LD
-          export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$PATH"
+          export PATH="$(cygpath -u "$TITAN_PREFIX")/bin:/clang64/bin:$(cygpath -u "$TITAN_NODE_WIN_DIR"):$PATH"
           make test
 
       - name: Install, consume, and uninstall the titan-mk rock

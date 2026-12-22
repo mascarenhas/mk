@@ -1,6 +1,6 @@
 # How to Install, Build, and Link `titan-mk`
 
-`titan-mk` requires Lua 5.5 and Titan 0.6. All 13 public logical modules compile into a single provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows) installed into your Titan SDK module path.
+`titan-mk` requires Lua 5.5 and Titan 0.7. All 13 public logical modules compile into a single provider (`mk.so` and `mk.a` on Linux and macOS; `mk.dll` on Windows) installed into your Titan SDK module path.
 
 ## Install with LuaRocks
 
@@ -10,7 +10,7 @@ Run `luarocks install` to build and publish the provider into the active Titan S
 luarocks install titan-mk
 ```
 
-The rockspec compiles the 13 root modules (`mk`, `mk.log`, `mk.router`, and the 10 `mk.middleware.*` modules) and runs `titan-install` as a post-install hook. The hook copies `mk.so` and `mk.a` (or `mk.dll` on Windows) into `<sdk>/lib/titan/0.6/`, where `titanc` discovers them automatically without an extra `--tree` entry.
+The rockspec compiles the 13 root modules (`mk`, `mk.log`, `mk.router`, and the 10 `mk.middleware.*` modules) and runs `titan-install` as a post-install hook. The hook copies `mk.so` and `mk.a` (or `mk.dll` on Windows) into `<sdk>/lib/titan/0.7/`, where `titanc` discovers them automatically without an extra `--tree` entry.
 
 Check the active Titan SDK root and the rock directory (which holds the installed `doc/` manual and `skills/` agent skill):
 
@@ -31,7 +31,7 @@ If you are working from a Git checkout of `titan-mk`, build the provider locally
 
 ```sh
 make build
-luarocks make titan-mk-0.1.1-1.rockspec
+luarocks make titan-mk-0.2.0-1.rockspec
 ```
 
 Override `TITANC` or `TITAN_JOBS` (default `2`) when selecting a non-default compiler or adjusting parallelism:
@@ -80,25 +80,16 @@ titanc --incremental --tree src -o build \
 
 Static linking embeds `mk.a` and the Titan standard library into a standalone binary. Static linking is supported on Linux and macOS; Windows publishes only `mk.dll`.
 
-If your Titan SDK was built with bundled OpenSSL, pass `--static` directly:
+Pass `--static` directly; Titan replays any required OpenSSL link flags recorded for `titan.ssl` automatically at final link:
 
 ```sh
 titanc --static --tree src -o build \
   --exe build/my-service service.main
 ```
 
-If your Titan SDK links against system OpenSSL, supply the OpenSSL compiler and linker flags because `mk` imports `titan.http` and `titan.websocket` (which depend on `titan.ssl`):
-
-```sh
-TITAN_EXTRA_CPPFLAGS="$(pkg-config --cflags openssl)" \
-TITAN_EXTRA_LDFLAGS="$(pkg-config --libs openssl)" \
-  titanc --static --tree src -o build \
-  --exe build/my-service service.main
-```
-
 ## Uninstall `titan-mk`
 
-Remove both the LuaRocks package and the published provider files from `<sdk>/lib/titan/0.6/` with `titan-uninstall`:
+Remove both the LuaRocks package and the published provider files from `<sdk>/lib/titan/0.7/` with `titan-uninstall`:
 
 ```sh
 titan-uninstall titan-mk

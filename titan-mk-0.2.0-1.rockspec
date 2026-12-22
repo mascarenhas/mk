@@ -1,9 +1,9 @@
 rockspec_format = "3.0"
 package = "titan-mk"
-version = "0.1.1-1"
+version = "0.2.0-1"
 source = {
    url = "git+https://github.com/mascarenhas/mk.git",
-   tag = "v0.1.1",
+   tag = "v0.2.0",
 }
 description = {
    summary = "Titan web framework with PEG routing and worker threads",
@@ -12,7 +12,7 @@ description = {
 }
 dependencies = {
    "lua ~> 5.5",
-   "titan ~> 0.6",
+   "titan ~> 0.7",
 }
 
 -- LuaRocks loads rockspecs with an empty _ENV, so the root list is built

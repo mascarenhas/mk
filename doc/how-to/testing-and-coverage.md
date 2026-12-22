@@ -143,27 +143,25 @@ Run `make coverage` to build an instrumented test binary under `build/coverage/`
 make coverage
 ```
 
-Generate additional `gcovr` reports (`html`, `lcov`, or `cobertura`) by setting `COVERAGE_FORMAT` (space-separated), and override tools or extra flags as needed:
+Generate additional built-in reports (`html`, `lcov`, or `cobertura`) by setting `COVERAGE_FORMAT` (space-separated), and pass extra flags with `COVERAGE_FLAGS`:
 
 ```sh
 make coverage COVERAGE_FORMAT=lcov
 make coverage COVERAGE_FORMAT='html lcov' \
-  COVERAGE_GCOV=gcov-14 COVERAGE_GCOVR=gcovr
+  COVERAGE_FLAGS="--coverage-module 'mk.*'"
 ```
 
-`make coverage` keeps instrumented objects inside `build/coverage` so ordinary `build/` outputs remain untouched, and clears `GCOV_PREFIX`, `GCOV_PREFIX_STRIP`, and `TITAN_FILTER` so counter files land next to their objects and every test runs.
+`make coverage` keeps instrumented objects inside `build/coverage` so ordinary `build/` outputs remain untouched, and clears `TITAN_FILTER` so every test runs.
 
 ### In a consumer project
 
 Pass `--coverage` to `titanc --test` with a dedicated `-o build/coverage` output tree:
 
 ```sh
-env -u GCOV_PREFIX -u GCOV_PREFIX_STRIP \
-  titanc --incremental --coverage --test \
+titanc --incremental --coverage --test \
   --tree "src;tests" --test-dir tests \
   -o build/coverage --exe build/coverage/service-tests
-env -u TITAN_FILTER -u GCOV_PREFIX -u GCOV_PREFIX_STRIP \
-  ./build/coverage/service-tests
+env -u TITAN_FILTER ./build/coverage/service-tests
 ```
 
-On GCC, use GCC 14+ with a matching `gcov` (`CC=gcc-14`, `--coverage-gcov gcov-14`). On Clang, select the LLVM backend (`--coverage-backend llvm-gcov --coverage-gcov 'llvm-cov gcov'`). Add `--coverage-format lcov` (or `html`, `cobertura`) when `gcovr` 8.4 is installed, and use repeatable `--coverage-module 'service.*'` globs to override automatic module selection.
+Titan 0.7 uses built-in relaxed-atomic LLVM line counters and writes reports without GCC, `gcovr`, or Python. Add `--coverage-format lcov` (or `html`, `cobertura`) to emit companion reports alongside `coverage.gcov`, and use repeatable `--coverage-module 'service.*'` globs to override automatic module selection.
