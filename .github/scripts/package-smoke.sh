@@ -11,8 +11,8 @@ set -euxo pipefail
 
 workspace=${1:?usage: package-smoke.sh ABSENT_WORKSPACE}
 sdk=${TITAN_PREFIX:?set TITAN_PREFIX to the Titan SDK}
-rockspec=titan-mk-0.1.1-1.rockspec
-lib=$sdk/lib/titan/0.6
+rockspec=titan-mk-0.2.0-1.rockspec
+lib=$sdk/lib/titan/0.7
 
 case $(uname -s) in
   MINGW* | MSYS*) windows=1 ;;
@@ -55,7 +55,7 @@ else
 fi
 
 # 2. An external consumer with no --tree into this checkout and no
-# TITAN_PATH_0_6 override: mk resolves only through the installed provider.
+# TITAN_PATH_0_7 override: mk resolves only through the installed provider.
 consumer=$workspace/consumer
 mkdir "$consumer"
 cat > "$consumer/main.titan" <<'TITAN'
@@ -82,18 +82,15 @@ TITAN
 expected='mk consumer: hello titan at /api/v1'
 (
   cd "$consumer"
-  unset TITAN_PATH TITAN_PATH_0_6
+  unset TITAN_PATH TITAN_PATH_0_7
   if ((windows)); then
     titanc --output build --exe build/consumer.exe main
     test "$(./build/consumer.exe | tr -d '\r')" = "$expected"
   else
     titanc --output build --exe build/consumer main
     test "$(./build/consumer)" = "$expected"
-    # mk imports titan.http/ssl: a system-OpenSSL SDK supplies OpenSSL's
-    # flags at the final --static link.
-    TITAN_EXTRA_CPPFLAGS="$(pkg-config --cflags openssl)" \
-      TITAN_EXTRA_LDFLAGS="$(pkg-config --libs openssl)" \
-      titanc --static --output build-static --exe build-static/consumer main
+    # mk imports titan.http/ssl: Titan's static link replays OpenSSL flags.
+    titanc --static --output build-static --exe build-static/consumer main
     test "$(./build-static/consumer)" = "$expected"
     # Lua loads the same compiled provider through the Titan package searcher.
     lua -e '

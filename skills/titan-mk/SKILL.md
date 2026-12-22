@@ -1,11 +1,11 @@
 ---
 name: titan-mk
-description: Build, configure, review, and test HTTP/1.1 services in Titan 0.6 using titan-mk 0.1.1 (mk, mk.router, mk.log, and the 10 mk.middleware.* modules). Covers PEG route registration without inline constraints, Context and JSON-only Bind with logical module names, HttpError flow, buffered, streaming, and WebSocket handlers, OS worker thread pools and sessions with Titan closure transfer rules, structured JSON-line logging, App:test vs App:listen_test, and LuaRocks and static consumer linking. Load alongside titan-programmer when writing .titan code that imports mk.
+description: Build, configure, review, and test HTTP/1.1 services in Titan 0.7 using titan-mk 0.2.0 (mk, mk.router, mk.log, and the 10 mk.middleware.* modules). Covers PEG route registration without inline constraints, Context and JSON-only Bind with logical module names, HttpError flow, buffered, streaming, and WebSocket handlers, OS worker thread pools and sessions with Titan closure transfer rules, structured JSON-line logging, App:test vs App:listen_test, and LuaRocks and static consumer linking. Load alongside titan-programmer when writing .titan code that imports mk.
 ---
 
 # Using `titan-mk`
 
-Use this skill when writing, reviewing, or testing Titan 0.6 applications that import `mk`, `mk.router`, `mk.log`, or `mk.middleware.*` from `titan-mk 0.1.1`. Load `titan-programmer` first for core Titan syntax, types, and idioms.
+Use this skill when writing, reviewing, or testing Titan 0.7 applications that import `mk`, `mk.router`, `mk.log`, or `mk.middleware.*` from `titan-mk 0.2.0`. Load `titan-programmer` first for core Titan syntax, types, and idioms.
 
 ## Navigate the Installed Manual
 
@@ -134,11 +134,9 @@ end
 - **Real loopback (workers, TLS, keep-alive, streaming, WebSockets):** `local ts = app:listen_test(); defer ts:close(); ts:request("GET", "/path")` (binds ephemeral `127.0.0.1:0`; `App:start("127.0.0.1:0")` likewise populates `ListenData.port` with the OS-assigned port; note `listen_test` swallows the fatal `serve` error).
 - **Native test filter syntax:** `./build/my-tests --filter=PATTERN` or `-f PATTERN` (repeatable Lua patterns, OR semantics).
 - **Dynamic consumer build:** `titanc --incremental --tree src -o build --exe build/app service.main`.
-- **Static consumer build (`--static` on Linux and macOS with system-OpenSSL SDK):**
+- **Static consumer build (`--static` on Linux and macOS):**
   ```sh
-  TITAN_EXTRA_CPPFLAGS="$(pkg-config --cflags openssl)" \
-  TITAN_EXTRA_LDFLAGS="$(pkg-config --libs openssl)" \
-    titanc --static --tree src -o build --exe build/app service.main
+  titanc --static --tree src -o build --exe build/app service.main
   ```
-  (Bundled-OpenSSL SDKs require no extra OpenSSL flags.)
-- **Install and uninstall rock:** `luarocks install titan-mk` (or `luarocks make titan-mk-0.1.1-1.rockspec` from a checkout); remove with `titan-uninstall titan-mk` (`titan-uninstall.bat titan-mk` on Windows).
+  (Titan replays any required OpenSSL link flags automatically at final link.)
+- **Install and uninstall rock:** `luarocks install titan-mk` (or `luarocks make titan-mk-0.2.0-1.rockspec` from a checkout); remove with `titan-uninstall titan-mk` (`titan-uninstall.bat titan-mk` on Windows).

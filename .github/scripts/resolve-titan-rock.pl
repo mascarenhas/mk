@@ -4,14 +4,14 @@
 # pinned major.minor series.
 #
 # Environment:
-#   TITAN_SERIES  Required series prefix (e.g. "0.6").
+#   TITAN_SERIES  Required series prefix (e.g. "0.7").
 #   ROCK_NAME     Optional rock name (default "titan").
 use strict;
 use warnings;
 
 my $series = $ENV{TITAN_SERIES};
 defined($series) && $series =~ /^[0-9]+(?:\.[0-9]+)*$/
-  or die "resolve-titan-rock.pl: TITAN_SERIES must be a numeric series like 0.6\n";
+  or die "resolve-titan-rock.pl: TITAN_SERIES must be a numeric series like 0.7\n";
 my $rock = defined($ENV{ROCK_NAME}) && length($ENV{ROCK_NAME}) ? $ENV{ROCK_NAME} : 'titan';
 
 local $/ = undef;

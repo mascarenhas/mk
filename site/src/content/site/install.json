@@ -19,7 +19,7 @@
         "commands": "titan-uninstall titan-mk"
       }
     ],
-    "note": "Requires Lua 5.5 and Titan 0.6. Installs mk.so and mk.a (mk.dll on Windows) into Titan's module path; luarocks show --rock-dir titan-mk locates the bundled manual and coding-agent skill.",
+    "note": "Requires Lua 5.5 and Titan 0.7. Installs mk.so and mk.a (mk.dll on Windows) into Titan's module path; luarocks show --rock-dir titan-mk locates the bundled manual and coding-agent skill.",
     "docsLabel": "Full installation & linking guide",
     "docsHref": "/docs/how-to/install-and-build/"
   },
@@ -29,13 +29,8 @@
     "steps": [
       {
         "num": "01",
-        "label": "Bundled-OpenSSL SDK",
+        "label": "Standalone static binary",
         "commands": "titanc --static --tree src -o build --exe build/my-service service.main"
-      },
-      {
-        "num": "02",
-        "label": "System-OpenSSL SDK (Linux & macOS)",
-        "commands": "TITAN_EXTRA_CPPFLAGS=\"$(pkg-config --cflags openssl)\" \\\nTITAN_EXTRA_LDFLAGS=\"$(pkg-config --libs openssl)\" \\\n  titanc --static --tree src -o build --exe build/my-service service.main"
       }
     ],
     "note": "mk imports titan.http and titan.websocket (backed by titan.ssl). Static linking is supported on Linux and macOS.",
@@ -54,7 +49,7 @@
       {
         "num": "02",
         "label": "Install local rock",
-        "commands": "luarocks make titan-mk-0.1.1-1.rockspec"
+        "commands": "luarocks make titan-mk-0.2.0-1.rockspec"
       },
       {
         "num": "03",
